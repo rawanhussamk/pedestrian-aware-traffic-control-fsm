@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pedestrian Crossing FSM Simulator</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0f151c;--panel:#17202a;--line:#2a3745;--tx:#e8eef4;--mu:#93a3b5;--red:#ef4b4b;--yel:#f6b930;--grn:#2fc16c;--blu:#4aa3f0}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+.app{max-width:1120px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:20px;margin:0;font-weight:650}
+.sub{color:var(--mu);font-size:13px}
+.badge{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--red);color:var(--red);box-shadow:0 0 10px currentColor;transition:background .4s,color .4s}
+.stagewrap{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1000/460}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+.chip{padding:5px 10px;border:1px solid var(--line);border-radius:8px;color:var(--mu);font-size:13px;transition:.25s}
+.chip b{color:var(--tx);margin-right:6px}
+.chip.on{border-color:var(--blu);background:#14304a;color:var(--tx)}
+.log{color:var(--mu);font-size:13px;min-height:20px;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#223040;color:var(--tx);border-radius:8px;padding:8px 14px;transition:background .15s}
+button:hover{background:#2b3d51}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+.b-ped{background:#8a5a05;border-color:#d99a1c;font-weight:600}
+.b-ped:hover{background:#a56a00}
+.b-t{background:#1f4f7a;border-color:#3b82c4;font-weight:600}
+.b-t:hover{background:#27639a}
+.sep{width:1px;align-self:stretch;background:var(--line)}
+.grow{flex:1;min-width:190px}
+.bar{height:6px;background:#0c1218;border-radius:4px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;width:0;background:var(--blu)}
+select{font:inherit;background:#223040;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px}
+h2{font-size:16px;margin:22px 0 8px}
+.sum{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px;color:var(--mu);font-size:14px}
+.sum b{color:var(--tx);font-size:18px;margin-right:4px}
+.tests{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.2fr);gap:12px}
+@media(max-width:760px){.tests{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:6px}
+.sc{text-align:left;display:flex;flex-direction:column;gap:2px;background:var(--panel)}
+.sc.sel{border-color:var(--blu);background:#14304a}
+.sc small{color:var(--mu)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-left:6px}
+.t-pass{background:#12391f;color:var(--grn)}
+.t-uns{background:#3d2a08;color:var(--yel)}
+.report{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-height:240px}
+.report h3{margin:0 0 6px;font-size:16px}
+.seq{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.seq span{background:#0c1218;border:1px solid var(--line);border-radius:6px;padding:2px 9px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mu);font-weight:500}
+.res{font-weight:700}
+.unsbox{border:1px dashed var(--yel);color:var(--yel);border-radius:8px;padding:10px;font-weight:700;margin:8px 0}
+.mu{color:var(--mu)}
+.crash{display:none;background:#3d1414;border:1px solid var(--red);color:#ffb3b3;border-radius:10px;padding:12px 14px;font-weight:800;font-size:15px;letter-spacing:.2px;margin-bottom:10px;animation:pulseCrash 1s infinite}
+.crash.show{display:block}
+@keyframes pulseCrash{0%,100%{box-shadow:0 0 0 rgba(239,75,75,.5)}50%{box-shadow:0 0 18px rgba(239,75,75,.6)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div><h1>Pedestrian Crossing FSM Simulator</h1><div class="sub">Normal traffic light controller · inputs B (button) and T (timer)</div></div>
+  <div class="badge"><span class="dot" id="dot"></span><span id="stateBadge">RI · Red, Idle</span></div>
+</header>
+
+<div class="crash" id="crash" role="alert">⚠️ ACCIDENT DETECTED — SYSTEM FAILURE · the normal traffic system could not prevent an unsafe crossing</div>
+<div class="stagewrap"><canvas id="stage" aria-label="Road simulation with cars, a pedestrian crossing and traffic lights"></canvas></div>
+<div class="chips" id="chips"></div>
+<div class="log" id="log">No transitions yet. Press the pedestrian button, send T, or press Start.</div>
+
+<div class="ctrl">
+  <button id="bStart">Start</button><button id="bPause">Pause</button><button id="bReset">Reset</button><button id="bStep">Step</button>
+  <span class="sep"></span>
+  <button class="b-ped" id="bB">Pedestrian button (B)</button>
+  <button class="b-t" id="bT">Timer (T)</button>
+  <span class="sep"></span>
+  <div class="grow"><div id="autoTxt" class="sub">Manual mode. Press Start for the automatic timer.</div><div class="bar"><i id="bar"></i></div></div>
+  <label class="sub">Speed <select id="spd"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+</div>
+
+<h2>Test scenarios</h2>
+<div class="sum">
+  <span><b id="sPass">0</b>passed of 4 supported</span>
+  <span><b id="sFail">0</b>failed</span>
+  <span><b id="sUns">8</b>unsupported by normal system</span>
+  <button id="bAll">Run all supported</button>
+</div>
+<div class="tests">
+  <div class="list" id="list"></div>
+  <div class="report" id="report"><span class="mu">Select a scenario to see its input sequence, transitions and result.</span></div>
+</div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+/* ---------- FSM ---------- */
+const NAMES={RI:'Red, Idle',RW:'Red, Walk',GI:'Green, Idle',GP:'Green, Pending',YI:'Yellow, Idle',YP:'Yellow, Pending'};
+const TR={RI:{B:'RW',T:'GI'},RW:{B:'RW',T:'RI'},GI:{B:'GP',T:'YI'},GP:{B:'GP',T:'YP'},YI:{B:'YP',T:'RI'},YP:{B:'YP',T:'RW'}};
+const DUR={RI:2.5,RW:7,GI:6,GP:4,YI:2.5,YP:2.5};
+let state='RI',elapsed=0,running=false,log=[],collision=false;
+const LCOL={R:'#ef4b4b',Y:'#f6b930',G:'#2fc16c'};
+function triggerCollision(){
+  if(collision)return;
+  collision=true;
+  log.unshift(state+' — unsafe crossing → ACCIDENT DETECTED — SYSTEM FAILURE');
+  $('#crash').classList.add('show');
+  setAuto(false);
+  render();
+}
+
+function send(inp){
+  const from=state,to=TR[from][inp];
+  state=to;elapsed=0;
+  log.unshift(from+' —'+inp+'→ '+to);
+  render();
+}
+function render(){
+  $('#stateBadge').textContent=state+' · '+NAMES[state];
+  const d=$('#dot');d.style.background=d.style.color=LCOL[state[0]];
+  document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.s===state));
+  $('#log').textContent=log.length?'Latest: '+log.slice(0,6).join('   |   '):'No transitions yet. Press the pedestrian button, send T, or press Start.';
+}
+$('#chips').innerHTML=Object.keys(NAMES).map(k=>`<span class="chip" data-s="${k}"><b>${k}</b>${NAMES[k]}</span>`).join('');
+
+/* ---------- Scene ---------- */
+const cv=$('#stage'),ctx=cv.getContext('2d'),W=1000,H=460;
+const dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+const ROAD_T=150,ROAD_B=330,ZX=470,ZW=80,ZC=ZX+ZW/2;
+const YB=356,YT=124; // pedestrian waiting y (bottom/top sidewalk)
+const STOP={1:462,'-1':558},LANE={1:285,'-1':195};
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;
+(function(){
+  const g=bg.getContext('2d');
+  g.fillStyle='#2c4a38';g.fillRect(0,0,W,H);
+  let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<260;i++){g.fillStyle=r()>.5?'#335542':'#274232';g.fillRect(r()*W,(r()<.5?r()*95:385+r()*75),3,3)}
+  [[80,45],[230,60],[760,50],[900,70],[150,420],[640,425],[840,415]].forEach(([x,y])=>{g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.arc(x+5,y+6,24,0,7);g.fill();g.fillStyle='#1f5a3a';g.beginPath();g.arc(x,y,24,0,7);g.fill();g.fillStyle='#2a7048';g.beginPath();g.arc(x-6,y-6,13,0,7);g.fill()});
+  g.fillStyle='#a39b8d';g.fillRect(0,100,W,50);g.fillRect(0,330,W,50);
+  g.strokeStyle='rgba(0,0,0,.14)';g.lineWidth=1;
+  for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,100);g.lineTo(x,150);g.moveTo(x,330);g.lineTo(x,380);g.stroke()}
+  g.fillStyle='#2a2f36';g.fillRect(0,ROAD_T,W,ROAD_B-ROAD_T);
+  for(let i=0;i<500;i++){g.fillStyle=r()>.5?'#2f353d':'#262b32';g.fillRect(r()*W,ROAD_T+r()*180,2,2)}
+  g.fillStyle='#cfc9bb';g.fillRect(0,ROAD_T-3,W,3);g.fillRect(0,ROAD_B,W,3);
+  g.fillStyle='#e8c24a';
+  for(let x=0;x<W;x+=44){if(x>ZX-14&&x<ZX+ZW+10)continue;g.fillRect(x,238,26,4)}
+  g.fillStyle='#f1f1ea';
+  for(let y=ROAD_T+8;y<ROAD_B-10;y+=20)g.fillRect(ZX,y,ZW,11);
+  g.fillRect(STOP[1]+0,ROAD_T+92,4,88);g.fillRect(STOP[-1]-4,ROAD_T,4,88);
+})();
+
+/* cars */
+let cars=[],sp={1:.5,'-1':1.4};
+const CC=['#d9534f','#3b82c4','#e8e8e8','#f0a830','#4fae7b','#7c6bbf','#2b2f36','#c9d3de'];
+const ACC=90,DEC=150,LEN=56;
+/* pedestrian */
+let ped={at:'b',phase:'wait',x:538,y:YB,t:0,unsafe:false};
+const lamp={R:1,Y:0,G:0};
+const pending=()=>state==='GP'||state==='YP';
+const crosswalkClear=()=>cars.every(c=>!(c.x+LEN/2>ZX-6&&c.x-LEN/2<ZX+ZW+6));
+
+function update(dt){
+  if(running){elapsed+=dt*speed();if(elapsed>=DUR[state])send('T')}
+  const L=state[0],pedOnRoad=ped.y>ROAD_T-6&&ped.y<ROAD_B+6;
+  for(const dir of [1,-1]){
+    const lane=cars.filter(c=>c.dir===dir).sort((a,b)=>dir*(b.x-a.x));
+    lane.forEach((c,i)=>{
+      const lead=lane[i-1];
+      const d=dir*(STOP[dir]-(c.x+dir*LEN/2));
+      let stop=false;
+      if(d>-2){
+        if(L==='R'||pedOnRoad)stop=true;
+        else if(L==='Y'&&c.v*c.v/(2*DEC)<=d-4)stop=true;
+      }
+      let vd=c.max;
+      if(stop)vd=Math.min(vd,Math.sqrt(2*DEC*Math.max(d-3,0)));
+      if(lead){const gap=dir*(lead.x-c.x)-LEN-14;vd=Math.min(vd,Math.sqrt(2*DEC*Math.max(gap,0)))}
+      c.v=c.v<vd?Math.min(vd,c.v+ACC*dt):Math.max(vd,c.v-DEC*dt);
+      c.x+=dir*c.v*dt;
+      c.brake=c.v>vd+2||(c.v<6&&(stop||!!lead));
+    });
+    sp[dir]-=dt;
+    if(sp[dir]<=0){
+      const sx=dir===1?-40:W+40;
+      if(!cars.some(c=>c.dir===dir&&Math.abs(c.x-sx)<LEN+50)){
+        cars.push({dir,x:sx,v:70,max:110+Math.random()*60,col:CC[Math.random()*CC.length|0],brake:false});
+        sp[dir]=1.3+Math.random()*2;
+      }else sp[dir]=.3;
+    }
+  }
+  cars=cars.filter(c=>c.dir===1?c.x<W+80:c.x>-80);
+  // pedestrian
+  if(ped.phase==='wait'&&state==='RW'&&crosswalkClear()){ped.phase='cross';ped.unsafe=false}
+  else if(ped.phase==='wait'&&pending()&&!collision){ped.phase='cross';ped.unsafe=true} // impatient, unsafe attempt
+  const wx=ped.at==='b'?538:482;
+  if(ped.phase==='cross'){
+    if(ped.unsafe&&!collision&&cars.some(c=>ped.y>ROAD_T+15&&ped.y<ROAD_B-15&&Math.abs(c.x-ped.x)<28)){
+      triggerCollision();ped.phase='hit';
+    }
+    const dy=ped.at==='b'?-1:1,tg=ped.at==='b'?YT:YB;
+    ped.y+=dy*54*dt;ped.t+=dt*7;
+    ped.x+=(ZC-ped.x)*Math.min(1,dt*4);
+    if(dy*(ped.y-tg)>=0){ped.y=tg;ped.at=ped.at==='b'?'t':'b';ped.phase='wait'}
+  }else if(ped.phase!=='hit'){
+    ped.x+=((ped.at==='b'?538:482)-ped.x)*Math.min(1,dt*3);
+    ped.t+=dt*1.5;
+  }
+  const tgt={R:L==='R'?1:0,Y:L==='Y'?1:0,G:L==='G'?1:0};
+  for(const k in lamp)lamp[k]+=(tgt[k]-lamp[k])*Math.min(1,dt*9);
+}
+const speed=()=>+$('#spd').value;
+
+/* ---------- drawing ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawCar(c){
+  ctx.save();ctx.translate(c.x,LANE[c.dir]);ctx.scale(c.dir,1);
+  ctx.fillStyle='rgba(0,0,0,.3)';rr(-27,-11,56,30,8);ctx.fill();
+  ctx.fillStyle=c.col;rr(-28,-13,56,26,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.18)';rr(-14,-10,24,20,5);ctx.fill();
+  ctx.fillStyle='#18222c';rr(10,-10,10,20,3);ctx.fill();rr(-20,-9,6,18,2);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(-28,-1,56,1.5);
+  ctx.fillStyle='#fff8d0';ctx.fillRect(25,-11,3,6);ctx.fillRect(25,5,3,6);
+  ctx.fillStyle=c.brake?'#ff3030':'#7a1f1f';
+  if(c.brake){ctx.shadowColor='#ff2020';ctx.shadowBlur=10}
+  ctx.fillRect(-28,-11,3,6);ctx.fillRect(-28,5,3,6);
+  ctx.restore();
+}
+function drawPed(){
+  const moving=ped.phase==='cross',dir=ped.at==='b'?-1:1;
+  const sw=moving?Math.sin(ped.t)*4:0;
+  ctx.save();ctx.translate(ped.x,ped.y);
+  if(ped.phase==='hit'){
+    ctx.rotate(Math.PI/2);
+    ctx.fillStyle='rgba(239,75,75,.35)';ctx.beginPath();ctx.arc(0,0,20,0,7);ctx.fill();
+  }
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(2,3,10,6,0,0,7);ctx.fill();
+  ctx.fillStyle='#1d3f6e';ctx.fillRect(-4,dir*(-1)+(sw>0?0:0)-2+sw*dir*-1,3,7);ctx.fillRect(1,-2+sw*dir,3,7);
+  ctx.fillStyle='#e0553d';ctx.beginPath();ctx.ellipse(0,0,11,5.5,0,0,7);ctx.fill();
+  ctx.fillStyle='#e0553d';ctx.fillRect(-12,-2+sw*.6,3,8);ctx.fillRect(9,-2-sw*.6,3,8);
+  ctx.fillStyle='#e9bf9a';ctx.beginPath();ctx.arc(0,dir*1,5.5,0,7);ctx.fill();
+  ctx.fillStyle='#3a2a1f';ctx.beginPath();ctx.arc(0,dir*2,5.6,dir>0?Math.PI:0,dir>0?Math.PI*2:Math.PI);ctx.fill();
+  if(ped.phase==='wait'&&pending()||ped.phase==='wait'&&state==='RW'){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,17+Math.sin(ped.t*3)*2,0,7);ctx.stroke()}
+  ctx.restore();
+}
+function drawLight(x,y){
+  ctx.fillStyle='#4b4f55';ctx.fillRect(x-3,y+30,6,22);
+  ctx.fillStyle='#14181d';rr(x-14,y-34,28,70,7);ctx.fill();
+  ctx.strokeStyle='#3a4048';ctx.lineWidth=1.5;ctx.stroke();
+  [['R',-21],['Y',0],['G',21]].forEach(([k,dy])=>{
+    const b=lamp[k];
+    ctx.shadowBlur=0;ctx.fillStyle='#262b31';ctx.beginPath();ctx.arc(x,y+dy,8.5,0,7);ctx.fill();
+    ctx.globalAlpha=.15+.85*b;ctx.fillStyle=LCOL[k];
+    if(b>.3){ctx.shadowColor=LCOL[k];ctx.shadowBlur=22*b}
+    ctx.beginPath();ctx.arc(x,y+dy,8.5,0,7);ctx.fill();
+    ctx.globalAlpha=1;ctx.shadowBlur=0;
+  });
+}
+function drawPedSig(x,y){
+  const walk=state==='RW';
+  ctx.fillStyle='#4b4f55';ctx.fillRect(x-2,y+16,4,22);
+  ctx.fillStyle='#14181d';rr(x-17,y-18,34,36,6);ctx.fill();
+  ctx.strokeStyle='#3a4048';ctx.lineWidth=1.5;ctx.stroke();
+  const col=walk?'#2fc16c':'#ef4b4b';
+  ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=14;
+  ctx.font='bold 11px "Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(walk?'WALK':'STOP',x,y+9);
+  // icon
+  if(walk){ctx.beginPath();ctx.arc(x,y-11,2.6,0,7);ctx.fill();ctx.fillRect(x-1.5,y-8,3,8)}
+  else{ctx.fillRect(x-6,y-12,12,8)}
+  ctx.shadowBlur=0;
+}
+function drawButton(x,y){
+  const p=pending(),pulse=.6+.4*Math.sin(performance.now()/180);
+  ctx.fillStyle='#4b4f55';ctx.fillRect(x-2,y,4,26);
+  ctx.fillStyle='#d6a21c';rr(x-9,y-18,18,24,4);ctx.fill();
+  ctx.fillStyle=p?'#fff1b0':'#6b5413';
+  if(p){ctx.shadowColor='#ffd34d';ctx.shadowBlur=14*pulse}
+  ctx.beginPath();ctx.arc(x,y-6,5,0,7);ctx.fill();ctx.shadowBlur=0;
+}
+function frame(){
+  ctx.clearRect(0,0,W,H);ctx.drawImage(bg,0,0);
+  cars.forEach(drawCar);
+  drawPed();
+  drawLight(405,352);drawLight(620,128);
+  drawPedSig(455,358);drawPedSig(565,122);
+  drawButton(565,372);drawButton(455,138);
+  // state caption on road
+  ctx.font='600 13px "Segoe UI",sans-serif';ctx.fillStyle='rgba(255,255,255,.65)';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.fillText('State '+state+' · '+NAMES[state],14,24);
+  ctx.fillStyle=collision?'#ff5b5b':'rgba(255,255,255,.65)';
+  ctx.fillText(collision?'⚠️ ACCIDENT DETECTED — SYSTEM FAILURE':pending()?'Pedestrian request pending':state==='RW'?'Pedestrian walk phase':'',14,44);
+}
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  update(dt);frame();
+  const full=DUR[state];
+  $('#bar').style.width=running?Math.min(100,elapsed/full*100)+'%':'0%';
+  if(running)$('#autoTxt').textContent='Auto timer running · next T in '+Math.max(0,(full-elapsed)/speed()).toFixed(1)+'s';
+  requestAnimationFrame(loop);
+}
+
+/* ---------- controls ---------- */
+let rtoken=0;
+const cancelReplay=()=>{rtoken++};
+function setAuto(on){
+  running=on;
+  if(!on){$('#autoTxt').textContent='Manual mode. FSM changes only on B, T or Step.';$('#bar').style.width='0'}
+}
+function resetSim(){
+  state='RI';elapsed=0;log=[];cars=[];sp={1:.5,'-1':1.4};collision=false;
+  $('#crash').classList.remove('show');
+  ped={at:'b',phase:'wait',x:538,y:YB,t:0,unsafe:false};render();
+}
+$('#bStart').onclick=()=>{cancelReplay();setAuto(true)};
+$('#bPause').onclick=()=>{cancelReplay();setAuto(false)};
+$('#bReset').onclick=()=>{cancelReplay();setAuto(false);resetSim();$('#autoTxt').textContent='Reset to RI. Manual mode.'};
+$('#bStep').onclick=()=>{cancelReplay();send('T')};
+$('#bT').onclick=()=>{cancelReplay();send('T')};
+$('#bB').onclick=()=>{cancelReplay();send('B')};
+
+/* ---------- tests ---------- */
+const SC=[
+ {n:'Pedestrian request during RED',seq:['B','T','T'],exp:'GI'},
+ {n:'Pedestrian request during GREEN',seq:['T','B','T','T','T'],exp:'RI'},
+ {n:'Pedestrian request during YELLOW',seq:['T','T','B','T','T'],exp:'RI'},
+ {n:'Normal traffic cycle',seq:['T','T','T'],exp:'RI'},
+ {n:'Pedestrian crossing during GREEN'},{n:'Pedestrian crossing during YELLOW'},
+ {n:'Unexpected pedestrian during GREEN'},{n:'Unexpected pedestrian during YELLOW'},
+ {n:'Emergency obstacle deployment'},{n:'Emergency stop maintenance'},
+ {n:'Emergency recovery'},{n:'Repeated accident detection'}
+];
+const UNS='UNSUPPORTED BY NORMAL SYSTEM';
+const results={};let sel=-1;
+function run(seq){let s='RI';const steps=seq.map((i,k)=>{const to=TR[s][i];const r={k:k+1,from:s,i,to};s=to;return r});return{steps,final:s}}
+function drawList(){
+  $('#list').innerHTML=SC.map((s,i)=>{
+    const u=!s.seq,r=results[i];
+    const tag=u?`<span class="tag t-uns">${UNS}</span>`:r?`<span class="tag ${r==='PASS'?'t-pass':'t-uns'}">${r}</span>`:'';
+    return `<button class="sc ${i===sel?'sel':''}" data-i="${i}"><span>${i+1}. ${s.n}${tag}</span><small>${u?'Input sequence: not defined in the normal FSM':'Inputs: '+s.seq.join(', ')}</small></button>`;
+  }).join('');
+  document.querySelectorAll('.sc').forEach(b=>b.onclick=()=>select(+b.dataset.i));
+  const vals=Object.values(results);
+  $('#sPass').textContent=vals.filter(v=>v==='PASS').length;
+  $('#sFail').textContent=vals.filter(v=>v==='FAIL').length;
+  $('#sUns').textContent=SC.filter(s=>!s.seq).length;
+}
+function select(i){
+  sel=i;const s=SC[i];
+  if(s.seq){const r=run(s.seq);results[i]=r.final===s.exp?'PASS':'FAIL'}
+  drawList();
+  let h=`<h3>Scenario ${i+1}: ${s.n}</h3>`;
+  if(!s.seq){
+    h+=`<div class="unsbox">${UNS}</div>
+    <p class="mu">The normal FSM only accepts inputs B and T, so this scenario cannot be executed. It is handled by a separate system.</p>
+    <table><tr><th>Input sequence</th><td>Not defined</td></tr><tr><th>Transitions</th><td>None executed</td></tr><tr><th>Final state</th><td>n/a</td></tr><tr><th>Result</th><td class="res" style="color:var(--yel)">UNSUPPORTED</td></tr></table>`;
+  }else{
+    const r=run(s.seq),ok=results[i]==='PASS';
+    h+=`<div class="mu">Start state: RI · Red, Idle</div><div class="seq">${s.seq.map(x=>`<span>${x}</span>`).join('')}</div>
+    <table><tr><th>#</th><th>From</th><th>Input</th><th>To</th></tr>${r.steps.map(t=>`<tr><td>${t.k}</td><td>${t.from}</td><td>${t.i}</td><td>${t.to} <span class="mu">${NAMES[t.to]}</span></td></tr>`).join('')}</table>
+    <div>Final state: <b>${r.final}</b> · ${NAMES[r.final]} <span class="mu">(expected ${s.exp})</span></div>
+    <div class="res" style="color:${ok?'var(--grn)':'var(--red)'};margin:6px 0 10px">Result: ${ok?'PASS':'FAIL'}</div>
+    <button id="bReplay">Replay on the road</button>`;
+  }
+  $('#report').innerHTML=h;
+  if(s.seq)$('#bReplay').onclick=()=>replay(s);
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function replay(s){
+  const t=++rtoken;setAuto(false);resetSim();
+  $('#autoTxt').textContent='Replaying: '+s.seq.join(' → ');
+  await sleep(1000);
+  for(const inp of s.seq){
+    if(t!==rtoken)return;
+    send(inp);
+    await sleep(state==='RW'?5600:2800);
+  }
+  if(t===rtoken)$('#autoTxt').textContent='Replay finished in state '+state+'. Manual mode.';
+}
+$('#bAll').onclick=()=>{SC.forEach((s,i)=>{if(s.seq){const r=run(s.seq);results[i]=r.final===s.exp?'PASS':'FAIL'}});drawList();if(sel<0)select(0)};
+
+drawList();render();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

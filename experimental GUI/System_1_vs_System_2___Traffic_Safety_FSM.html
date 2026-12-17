@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>System 1 vs System 2 — Traffic Safety FSM</title>
+<style>
+:root{
+  --bg:#13151a; --panel:#1b1e24; --road:#2a2d33; --line:#f4c542; --ink:#e8e9ec; --dim:#8a8f99;
+  --s1:#e5484d; --s2:#2bb673; --amber:#f0a93c; --red:#e5484d; --green:#2bb673; --border:#2d313a;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){ --bg:#eef0f3; --panel:#ffffff; --road:#3a3d44; --ink:#15171a; --dim:#5b6270; --border:#dadfe5; }
+}
+*{box-sizing:border-box;}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);}
+h1{font-size:1.4rem;margin:0 0 4px;font-weight:600;}
+.sub{color:var(--dim);font-size:.85rem;margin:0 0 16px;}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 18px 60px;}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px;}
+button{font-family:inherit;font-size:.85rem;border:1px solid var(--border);background:var(--panel);color:var(--ink);
+  padding:9px 16px;border-radius:7px;cursor:pointer;}
+button:hover{border-color:var(--dim);}
+#runBtn{background:var(--s2);color:#06110c;border:none;font-weight:600;}
+#pedBtn{background:var(--amber);color:#2b1a00;border:none;font-weight:600;}
+select{font-family:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:7px;padding:9px 10px;font-size:.85rem;}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:760px){.panels{grid-template-columns:1fr;}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;overflow:hidden;}
+.panel h2{font-size:.95rem;margin:0 0 2px;display:flex;justify-content:space-between;align-items:center;}
+.panel h2 span.tag{font-size:.65rem;padding:2px 7px;border-radius:5px;font-weight:600;}
+.p1 .tag{background:rgba(229,72,77,.18);color:var(--s1);}
+.p2 .tag{background:rgba(43,182,115,.18);color:var(--s2);}
+.scene{position:relative;height:180px;background:var(--road);border-radius:9px;margin:10px 0;overflow:hidden;}
+.lane{position:absolute;top:50%;left:0;right:0;height:2px;transform:translateY(-1px);
+  background:repeating-linear-gradient(90deg,var(--line) 0 18px, transparent 18px 34px);opacity:.8;}
+.crosswalk{position:absolute;left:54%;top:0;bottom:0;width:9%;
+  background:repeating-linear-gradient(90deg,#fff 0 6px, transparent 6px 14px);opacity:.85;}
+.car{position:absolute;top:calc(50% + 6px);width:46px;height:22px;background:#d8dbe0;border-radius:5px 9px 5px 5px;
+  box-shadow:0 2px 6px rgba(0,0,0,.4);transition:left .25s linear,background .2s;}
+.car::after{content:"";position:absolute;right:4px;top:4px;width:14px;height:10px;background:#8891a3;border-radius:2px;}
+.car.crash::before{content:'⚠';position:absolute;left:50%;top:-24px;transform:translateX(-50%);font-size:17px;line-height:1;color:#ff4d4d;
+  text-shadow:0 0 8px rgba(255,59,59,.85);animation:crashPulse .6s infinite;}
+@keyframes crashPulse{0%,100%{transform:translateX(-50%) scale(1);}50%{transform:translateX(-50%) scale(1.25);}}
+.ped{position:absolute;left:calc(54% + 3.5%);top:4px;width:12px;height:18px;border-radius:40% 40% 30% 30%;background:var(--amber);
+  transition:top .9s ease-in-out;}
+.barrier{position:absolute;left:46%;top:0;bottom:0;width:6px;background:repeating-linear-gradient(0deg,#e5484d 0 10px,#fff 10px 20px);
+  transform:scaleY(0);transform-origin:bottom;transition:transform .45s cubic-bezier(.2,.8,.3,1.2);}
+.barrier.up{transform:scaleY(1);}
+.light{position:absolute;top:8px;left:8px;background:#0d0e11;border-radius:7px;padding:5px;display:flex;flex-direction:column;gap:4px;}
+.bulb{width:12px;height:12px;border-radius:50%;background:#2a2c31;}
+.bulb.red.on{background:var(--red);box-shadow:0 0 8px var(--red);}
+.bulb.amber.on{background:var(--amber);box-shadow:0 0 8px var(--amber);}
+.bulb.green.on{background:var(--green);box-shadow:0 0 8px var(--green);}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:.78rem;margin-top:4px;color:var(--dim);}
+.state{font-family:monospace;font-size:.95rem;color:var(--ink);background:rgba(255,255,255,.05);padding:2px 8px;border-radius:5px;}
+.result{margin-top:8px;padding:9px 10px;border-radius:7px;font-size:.82rem;font-weight:600;text-align:center;min-height:16px;}
+.result.safe{background:rgba(43,182,115,.15);color:var(--s2);}
+.result.fail{background:rgba(229,72,77,.18);color:var(--s1);}
+.result.warn{background:rgba(240,169,60,.18);color:var(--amber);}
+.result.idle{background:transparent;color:var(--dim);font-weight:400;}
+table{width:100%;border-collapse:collapse;margin-top:22px;font-size:.82rem;}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);}
+th{color:var(--dim);font-weight:500;}
+.yes{color:var(--s2);} .no{color:var(--dim);}
+.summary{margin-top:18px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:.85rem;display:none;}
+.summary.show{display:block;}
+.summary div{margin:3px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Pedestrian-Aware Traffic Control — System 1 vs System 2</h1>
+<p class="sub">Two FSM-driven intersections run the same conditions side by side. Press the pedestrian button any time — the signal doesn't have to allow it. System 1 can only report an accident after it happens; System 2 detects danger — including a pedestrian suddenly entering the vehicle danger zone (input D) — and prevents it with Emergency mode and obstacles.</p>
+
+<div class="controls">
+  <button id="runBtn">▶ RUN</button>
+  <button id="pedBtn">🚶 Pedestrian crossing</button>
+  <select id="scenarioSel"><option value="">— choose a scenario —</option></select>
+  <button id="resetBtn">⟲ RESET</button>
+</div>
+
+<div class="panels">
+  <div class="panel p1">
+    <h2>System 1 <span class="tag">no protection</span></h2>
+    <div class="scene" id="scene1">
+      <div class="light" id="light1"><div class="bulb red" data-c="red"></div><div class="bulb amber" data-c="amber"></div><div class="bulb green" data-c="green"></div></div>
+      <div class="lane"></div><div class="crosswalk"></div>
+      <div class="car" id="car1" style="left:0%"></div>
+      <div class="ped" id="ped1" style="top:-30px"></div>
+    </div>
+    <div class="row"><span>State</span><span class="state" id="state1">RI</span></div>
+    <div class="row"><span>Pedestrian signal</span><span id="pedsig1">DON'T WALK</span></div>
+    <div class="result idle" id="result1">Waiting for RUN…</div>
+  </div>
+
+  <div class="panel p2">
+    <h2>System 2 <span class="tag">accident-aware</span></h2>
+    <div class="scene" id="scene2">
+      <div class="light" id="light2"><div class="bulb red" data-c="red"></div><div class="bulb amber" data-c="amber"></div><div class="bulb green" data-c="green"></div></div>
+      <div class="lane"></div><div class="crosswalk"></div>
+      <div class="barrier" id="barrier2"></div>
+      <div class="car" id="car2" style="left:0%"></div>
+      <div class="ped" id="ped2" style="top:-30px"></div>
+    </div>
+    <div class="row"><span>State</span><span class="state" id="state2">RI</span></div>
+    <div class="row"><span>Pedestrian signal</span><span id="pedsig2">DON'T WALK</span></div>
+    <div class="result idle" id="result2">Waiting for RUN…</div>
+  </div>
+</div>
+
+<table>
+<thead><tr><th>Feature</th><th>System 1</th><th>System 2</th></tr></thead>
+<tbody>
+<tr><td>Normal traffic control</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+<tr><td>Pedestrian requests</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+<tr><td>Accident-risk detection</td><td class="no">No</td><td class="yes">Yes</td></tr>
+<tr><td>Emergency state</td><td class="no">No</td><td class="yes">Yes</td></tr>
+<tr><td>Physical obstacles</td><td class="no">No</td><td class="yes">Yes</td></tr>
+<tr><td>Unsafe crossing protection</td><td class="no">No</td><td class="yes">Yes</td></tr>
+<tr><td>Sudden danger-zone entry detection (input D)</td><td class="no">No</td><td class="yes">Yes</td></tr>
+<tr><td>Response to danger</td><td class="no">Reports the accident afterward</td><td class="yes">Prevents it before impact</td></tr>
+</tbody>
+</table>
+
+<div class="summary" id="summary"></div>
+</div>
+
+<script>
+const DUR = {RI:3000,GI:3500,YI:1500,RW:3000,GP:3500,YP:1500,Emergency:1e9};
+const NORMAL_TABLE = {RI:{T:'GI',P:'RW'},GI:{T:'YI',P:'GP'},YI:{T:'RI',P:'YP'},RW:{T:'RI',P:'RW'},GP:{T:'YP',P:'GP'},YP:{T:'RW',P:'YP'}};
+function lightOf(s){ if(s==='Emergency') return 'red'; if(s==='RI'||s==='RW') return 'red'; if(s==='GI'||s==='GP') return 'green'; return 'amber'; }
+function carMoving(s){ return lightOf(s)==='green'; }
+function carSlowing(s){ return lightOf(s)==='amber'; }
+function unsafeNow(s){ return s==='GI'||s==='GP'||s==='YI'||s==='YP'; }
+
+class FSM{
+  constructor(id,isSys2){ this.id=id; this.isSys2=isSys2; this.state='RI'; this.timer=null; this.safetyConfirmed=false; this.carLeft=0; this.rafId=null; this.frozen=false; this.lastTs=null; this.onChange=null; }
+  start(){ this.scheduleTimer(); this.animateCar(); }
+  scheduleTimer(){ clearTimeout(this.timer); if(this.frozen) return;
+    const d = DUR[this.state]||3000; if(this.state==='Emergency') return;
+    this.timer=setTimeout(()=>{ this.apply('T'); },d); }
+  apply(input){
+    if(this.frozen) return;
+    if(this.isSys2 && (input==='A'||input==='D')){ this.state='Emergency'; this.safetyConfirmed=false; this.onChange&&this.onChange(); this.scheduleTimer(); return; }
+    if(this.state==='Emergency'){
+      if(input==='R'){ if(this.safetyConfirmed){ this.state='RI'; } }
+      this.onChange&&this.onChange(); this.scheduleTimer(); return;
+    }
+    const next = NORMAL_TABLE[this.state][input];
+    if(next){ this.state=next; }
+    this.onChange&&this.onChange();
+    this.scheduleTimer();
+  }
+  freeze(){ this.frozen=true; clearTimeout(this.timer); if(this.rafId) cancelAnimationFrame(this.rafId); }
+  resumeTimer(){ this.frozen=false; this.scheduleTimer(); }
+  animateCar(){
+    const step=(ts)=>{
+      if(!this.frozen){
+        if(!this.lastTs) this.lastTs=ts;
+        const dt=(ts-this.lastTs)/1000; this.lastTs=ts;
+        let speed = carMoving(this.state)?26 : carSlowing(this.state)?10:0;
+        if(this.holdBeforeCrossing && this.carLeft>=this.stopLeft) speed=0;
+        this.carLeft += speed*dt;
+        if(this.carLeft>108){ this.carLeft=-8; }
+        this.onCar && this.onCar(this.carLeft);
+      } else { this.lastTs=null; }
+      this.rafId=requestAnimationFrame(step);
+    };
+    this.rafId=requestAnimationFrame(step);
+  }
+}
+
+function buildUI(n){
+  const scene=document.getElementById('scene'+n), car=document.getElementById('car'+n), ped=document.getElementById('ped'+n),
+    stateEl=document.getElementById('state'+n), pedsig=document.getElementById('pedsig'+n), result=document.getElementById('result'+n),
+    light=document.getElementById('light'+n), barrier=n===2?document.getElementById('barrier2'):null;
+  return {scene,car,ped,stateEl,pedsig,result,light,barrier};
+}
+const ui1=buildUI(1), ui2=buildUI(2);
+const sys1=new FSM(1,false), sys2=new FSM(2,true);
+
+function renderLight(ui,state){ const c=lightOf(state); ['red','amber','green'].forEach(k=>{ ui.light.querySelector(`[data-c="${k}"]`).classList.toggle('on',k===c); }); }
+function pedSignalText(state){ if(state==='Emergency') return "DON'T WALK / STOP"; if(state==='RW') return 'WALK'; if(state==='GP'||state==='YP') return "DON'T WALK (unsafe)"; return "DON'T WALK"; }
+function setResult(ui,text,cls){ ui.result.textContent=text; ui.result.className='result '+cls; }
+
+sys1.onChange=()=>{ ui1.stateEl.textContent=sys1.state; renderLight(ui1,sys1.state); ui1.pedsig.textContent=pedSignalText(sys1.state); };
+sys2.onChange=()=>{ ui2.stateEl.textContent=sys2.state; renderLight(ui2,sys2.state); ui2.pedsig.textContent=pedSignalText(sys2.state);
+  ui2.barrier.classList.toggle('up', sys2.state==='Emergency'); };
+sys1.onCar=(l)=>{ ui1.car.style.left=l+'%'; };
+sys2.onCar=(l)=>{ ui2.car.style.left=l+'%'; };
+
+function hidePed(ui){ ui.ped.style.top='-30px'; }
+function crossPed(ui,cb){ ui.ped.style.top='-30px'; requestAnimationFrame(()=>{ ui.ped.style.top='150px'; }); setTimeout(()=>{ hidePed(ui); cb&&cb(); },950); }
+
+function pressPedestrian(){
+  const unsafe1 = unsafeNow(sys1.state);
+  if(!unsafe1){
+    sys1.apply('P'); crossPed(ui1,()=>{ setResult(ui1,'SAFE CROSSING','safe'); });
+  } else {
+    sys1.apply('P');
+    setTimeout(()=>{
+      ui1.ped.style.transition='top .3s ease-out';
+      ui1.ped.style.top='70px'; // struck mid-crossing, at the car's height
+      ui1.car.style.left='56%'; // the car carries through to the pedestrian's position
+      sys1.carLeft=56;
+      sys1.freeze();
+      ui1.car.classList.add('crash');
+      setResult(ui1,'⚠️ ACCIDENT DETECTED — SYSTEM FAILURE','fail');
+      ui1.car.style.background='#5a1216';
+    },150);
+  }
+  const unsafe2 = unsafeNow(sys2.state);
+  if(!unsafe2){
+    sys2.apply('P'); crossPed(ui2,()=>{ setResult(ui2,'SAFE CROSSING','safe'); });
+  } else {
+    sys2.carLeft < 50 ? triggerEmergency(true) : triggerEmergency(true);
+  }
+}
+function triggerEmergency(autoRecover){
+  sys2.apply('D'); // danger-zone entry detected — covers both an unsafe crossing and a sudden pedestrian intrusion
+  sys2.stopLeft = 44; sys2.holdBeforeCrossing = true;
+  setResult(ui2,'EMERGENCY ACTIVE','warn');
+  setTimeout(()=>{
+    crossPed(ui2,()=>{ setResult(ui2,'✅ EMERGENCY DETECTED — ACCIDENT PREVENTED','safe'); });
+  },500);
+  sys2.safetyConfirmed=false;
+  if(autoRecover){
+    setTimeout(()=>{ sys2.safetyConfirmed=true; sys2.apply('R'); sys2.holdBeforeCrossing=false;
+      if(sys2.state==='RI') setResult(ui2,'AUTHORIZED RECOVERY','safe'); },3200);
+  }
+}
+
+document.getElementById('pedBtn').onclick=()=>pressPedestrian();
+document.getElementById('runBtn').onclick=()=>{ resetAll(false); sys1.start(); sys2.start(); setResult(ui1,'Running…','idle'); setResult(ui2,'Running…','idle'); };
+document.getElementById('resetBtn').onclick=()=>resetAll(true);
+
+function resetAll(stopAnim){
+  [sys1,sys2].forEach(s=>{ s.frozen=false; clearTimeout(s.timer); s.state='RI'; s.carLeft=0; s.safetyConfirmed=false; s.holdBeforeCrossing=false; s.onChange(); });
+  [ui1,ui2].forEach(u=>{ hidePed(u); u.ped.style.transition=''; u.car.classList.remove('crash'); u.car.style.background=''; setResult(u,'Waiting for RUN…','idle'); });
+  document.getElementById('summary').classList.remove('show');
+  if(stopAnim){ sys1.frozen=true; sys2.frozen=true; }
+}
+
+// ---- 12 scenarios ----
+const scenarios = [
+ {label:'1. Pedestrian during RED', force:'RI', ped:1200},
+ {label:'2. Pedestrian during GREEN', force:'GI', ped:1200},
+ {label:'3. Pedestrian during YELLOW', force:'YI', ped:400},
+ {label:'4. Normal cycle, no pedestrians', force:'RI', ped:null},
+ {label:'5. Pedestrian during GREEN PENDING', force:'GP', ped:800},
+ {label:'6. Pedestrian during YELLOW PENDING', force:'YP', ped:400},
+ {label:'7. Unsafe crossing during GREEN', force:'GI', ped:1200},
+ {label:'8. Unsafe crossing during YELLOW', force:'YI', ped:400},
+ {label:'9. Emergency obstacle deployment', force:'GI', ped:1200},
+ {label:'10. Emergency, no safety confirmation', force:'GI', ped:1200, noRecover:true},
+ {label:'11. Authorized emergency recovery', force:'GI', ped:1200, forceRecover:true},
+ {label:'12. Repeated accident-risk detection', force:'GI', ped:1200, repeat:true},
+];
+const sel=document.getElementById('scenarioSel');
+scenarios.forEach((s,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=s.label; sel.appendChild(o); });
+
+sel.onchange=()=>{
+  if(sel.value==='') return;
+  const sc = scenarios[sel.value];
+  resetAll(false);
+  sys1.state = sc.force; sys2.state = sc.force; sys1.onChange(); sys2.onChange();
+  sys1.start(); sys2.start();
+  setResult(ui1,'Running…','idle'); setResult(ui2,'Running…','idle');
+  if(sc.ped!=null){
+    setTimeout(()=>{
+      if(sc.noRecover){ pressPedestrianOverride(false); }
+      else if(sc.forceRecover){ pressPedestrianOverride(true); }
+      else { pressPedestrian(); }
+      if(sc.repeat){ setTimeout(()=>pressPedestrian(),2200); }
+      setTimeout(showSummary,4200);
+    },sc.ped);
+  } else {
+    setTimeout(showSummary,6000);
+  }
+  sel.value='';
+};
+function pressPedestrianOverride(autoRecover){
+  const unsafe1 = unsafeNow(sys1.state);
+  sys1.apply('P');
+  if(!unsafe1){ crossPed(ui1,()=>setResult(ui1,'SAFE CROSSING','safe')); }
+  else { setTimeout(()=>{
+      ui1.ped.style.transition='top .3s ease-out';
+      ui1.ped.style.top='70px';
+      ui1.car.style.left='56%';
+      sys1.carLeft=56;
+      sys1.freeze();
+      ui1.car.classList.add('crash');
+      setResult(ui1,'⚠️ ACCIDENT DETECTED — SYSTEM FAILURE','fail');
+      ui1.car.style.background='#5a1216';
+    },150); }
+  const unsafe2 = unsafeNow(sys2.state);
+  if(!unsafe2){ sys2.apply('P'); crossPed(ui2,()=>setResult(ui2,'SAFE CROSSING','safe')); }
+  else { triggerEmergency(autoRecover); }
+}
+function showSummary(){
+  const el=document.getElementById('summary'); el.classList.add('show');
+  const collided = ui1.result.textContent.includes('FAILURE');
+  const deployed = sys2.state==='Emergency' || ui2.result.textContent.includes('PREVENTED');
+  let protector = deployed?'System 2':(collided?'Neither':'Both (no danger occurred)');
+  el.innerHTML = `<div><strong>Final state —</strong> System 1: <code>${sys1.state}</code> · System 2: <code>${sys2.state}</code></div>
+  <div><strong>Collision occurred:</strong> ${collided?'Yes (System 1)':'No'}</div>
+  <div><strong>Obstacles deployed:</strong> ${deployed?'Yes (System 2)':'No'}</div>
+  <div><strong>Pedestrian protected by:</strong> ${protector}</div>
+  <div style="margin-top:8px;color:var(--dim)">${collided&&deployed? 'System 1 can only <strong style="color:var(--s1)">report</strong> the accident after it happens. System 2 <strong style="color:var(--s2)">prevents</strong> it through Emergency detection and response.':''}</div>`;
+}
+resetAll(true);
+</script>
+</body>
+</html>

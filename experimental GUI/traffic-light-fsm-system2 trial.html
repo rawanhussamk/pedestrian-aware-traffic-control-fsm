@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accident-Aware Traffic Light FSM Simulator — System 2</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0f151c;--panel:#17202a;--line:#2a3745;--tx:#e8eef4;--mu:#93a3b5;--red:#ef4b4b;--yel:#f6b930;--grn:#2fc16c;--blu:#4aa3f0}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+.app{max-width:1120px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:20px;margin:0;font-weight:650}
+.sub{color:var(--mu);font-size:13px}
+.badge{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--red);color:var(--red);box-shadow:0 0 10px currentColor;transition:background .4s,color .4s}
+.stagewrap{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1000/460}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+.chip{padding:5px 10px;border:1px solid var(--line);border-radius:8px;color:var(--mu);font-size:13px;transition:.25s}
+.chip b{color:var(--tx);margin-right:6px}
+.chip.on{border-color:var(--blu);background:#14304a;color:var(--tx)}
+.chip.em{border-color:var(--red)}
+.chip.em.on{background:#3d1414;color:#ffb3b3}
+.log{color:var(--mu);font-size:13px;min-height:20px;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#223040;color:var(--tx);border-radius:8px;padding:8px 14px;transition:background .15s}
+button:hover{background:#2b3d51}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.b-ped{background:#8a5a05;border-color:#d99a1c;font-weight:600}
+.b-ped:hover{background:#a56a00}
+.b-t{background:#1f4f7a;border-color:#3b82c4;font-weight:600}
+.b-t:hover{background:#27639a}
+.b-a{background:#6e1a1a;border-color:#ef4b4b;font-weight:600}
+.b-a:hover{background:#8a2222}
+.b-r{background:#164a2d;border-color:#2fc16c;font-weight:600}
+.b-r:hover{background:#1c5e39}
+.sep{width:1px;align-self:stretch;background:var(--line)}
+.grow{flex:1;min-width:190px}
+.bar{height:6px;background:#0c1218;border-radius:4px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;width:0;background:var(--blu)}
+select{font:inherit;background:#223040;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px}
+h2{font-size:16px;margin:22px 0 8px}
+.sum{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px;color:var(--mu);font-size:14px}
+.sum b{color:var(--tx);font-size:18px;margin-right:4px}
+.tests{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.2fr);gap:12px}
+@media(max-width:760px){.tests{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:6px}
+.sc{text-align:left;display:flex;flex-direction:column;gap:2px;background:var(--panel)}
+.sc.sel{border-color:var(--blu);background:#14304a}
+.sc small{color:var(--mu)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-left:6px}
+.t-pass{background:#12391f;color:var(--grn)}
+.t-uns{background:#3d2a08;color:var(--yel)}
+.t-em{background:#3d1414;color:#ff9b9b}
+.report{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-height:240px}
+.report h3{margin:0 0 6px;font-size:16px}
+.seq{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.seq span{background:#0c1218;border:1px solid var(--line);border-radius:6px;padding:2px 9px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mu);font-weight:500}
+.res{font-weight:700}
+.mu{color:var(--mu)}
+.prevented{display:none;background:#10321f;border:1px solid var(--grn);color:#9fe9bd;border-radius:10px;padding:12px 14px;font-weight:800;font-size:15px;margin-bottom:10px;animation:pulseOk 1s infinite}
+.prevented.show{display:block}
+@keyframes pulseOk{0%,100%{box-shadow:0 0 0 rgba(47,193,108,.5)}50%{box-shadow:0 0 18px rgba(47,193,108,.6)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div><h1>Accident-Aware Traffic Light FSM Simulator — System 2</h1><div class="sub">Pedestrian-aware controller with accident detection · inputs B (button), T (timer), A (accident detected), R (recovery)</div></div>
+  <div class="badge"><span class="dot" id="dot"></span><span id="stateBadge">RI · Red, Idle</span></div>
+</header>
+
+<div class="prevented" id="prevented" role="status">✅ ACCIDENT PREVENTED — unsafe crossing detected, obstacles deployed, vehicle stopped</div>
+<div class="stagewrap"><canvas id="stage" aria-label="Road simulation with cars, a pedestrian crossing, traffic lights and an emergency obstacle"></canvas></div>
+<div class="chips" id="chips"></div>
+<div class="log" id="log">No transitions yet. Press the pedestrian button, send T, or press Start.</div>
+
+<div class="ctrl">
+  <button id="bStart">Start</button><button id="bPause">Pause</button><button id="bReset">Reset</button><button id="bStep">Step</button>
+  <span class="sep"></span>
+  <button class="b-ped" id="bB">Pedestrian button (B)</button>
+  <button class="b-t" id="bT">Timer (T)</button>
+  <button class="b-a" id="bA">Report accident (A)</button>
+  <button class="b-r" id="bR">Authorize recovery (R)</button>
+  <button class="b-a" id="bJ" title="A pedestrian who never touched the button suddenly steps into the danger zone">Unexpected pedestrian (J)</button>
+  <span class="sep"></span>
+  <div class="grow"><div id="autoTxt" class="sub">Manual mode. Press Start for the automatic timer.</div><div class="bar"><i id="bar"></i></div></div>
+  <label class="sub">Speed <select id="spd"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+</div>
+
+<h2>Test scenarios</h2>
+<div class="sum">
+  <span><b id="sPass">0</b>passed of 12 supported</span>
+  <span><b id="sFail">0</b>failed</span>
+  <button id="bAll">Run all</button>
+</div>
+<div class="tests">
+  <div class="list" id="list"></div>
+  <div class="report" id="report"><span class="mu">Select a scenario to see its input sequence, transitions and result.</span></div>
+</div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+/* ---------- FSM ---------- */
+const NAMES={RI:'Red, Idle',RW:'Red, Walk',GI:'Green, Idle',GP:'Green, Pending',YI:'Yellow, Idle',YP:'Yellow, Pending',Emergency:'Emergency — obstacles deployed'};
+// Normal table — identical to System 1. Pressing B never activates Emergency by itself;
+// Emergency only fires on the A input, sent automatically once a crossing pedestrian is actually in danger.
+const TR={RI:{B:'RW',T:'GI'},RW:{B:'RW',T:'RI'},GI:{B:'GP',T:'YI'},GP:{B:'GP',T:'YP'},YI:{B:'YP',T:'RI'},YP:{B:'YP',T:'RW'}};
+const DUR={RI:2.5,RW:7,GI:6,GP:4,YI:2.5,YP:2.5,Emergency:1e9};
+let state='RI',elapsed=0,running=false,log=[],safetyConfirmed=false,safetyTimer=null,barrier=0;
+const LCOL={R:'#ef4b4b',Y:'#f6b930',G:'#2fc16c'};
+function lightLetter(s){ return (s==='RI'||s==='RW'||s==='Emergency')?'R':(s==='GI'||s==='GP')?'G':'Y'; }
+
+function send(inp){
+  const from=state;
+  let to;
+  if(from==='Emergency'){
+    if(inp==='R') to = safetyConfirmed?'RI':'Emergency';
+    else to='Emergency';
+  } else if(inp==='A'){
+    to='Emergency';
+  } else {
+    to=TR[from][inp];
+  }
+  const wasEmergency=from==='Emergency';
+  state=to;elapsed=0;
+  log.unshift(from+' —'+inp+'→ '+to);
+  if(state==='Emergency'&&!wasEmergency){ enterEmergency(); }
+  if(wasEmergency&&state==='RI'){ exitEmergency(); }
+  render();
+}
+function enterEmergency(){
+  safetyConfirmed=false; clearTimeout(safetyTimer);
+  safetyTimer=setTimeout(()=>{ safetyConfirmed=true; render(); },3000); // car stopped + pedestrian clears
+}
+function exitEmergency(){ clearTimeout(safetyTimer); safetyConfirmed=false; $('#prevented').classList.remove('show'); }
+function triggerPrevented(msg){
+  msg = msg || 'ACCIDENT PREVENTED';
+  log.unshift(state+' — unsafe crossing detected → A → Emergency — '+msg);
+  $('#prevented').textContent='✅ '+msg+' — obstacles deployed, vehicle stopped';
+  $('#prevented').classList.add('show');
+}
+function render(){
+  $('#stateBadge').textContent=state+' · '+NAMES[state];
+  const d=$('#dot');d.style.background=d.style.color=LCOL[lightLetter(state)];
+  document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.s===state));
+  $('#log').textContent=log.length?'Latest: '+log.slice(0,6).join('   |   '):'No transitions yet. Press the pedestrian button, send T, or press Start.';
+  $('#bR').disabled = state!=='Emergency';
+  $('#bR').title = state==='Emergency' ? (safetyConfirmed?'Safety confirmed — recovery authorized':'Safety not confirmed yet') : '';
+}
+$('#chips').innerHTML=Object.keys(NAMES).map(k=>`<span class="chip ${k==='Emergency'?'em':''}" data-s="${k}"><b>${k}</b>${NAMES[k]}</span>`).join('');
+
+/* ---------- Scene ---------- */
+const cv=$('#stage'),ctx=cv.getContext('2d'),W=1000,H=460;
+const dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+const ROAD_T=150,ROAD_B=330,ZX=470,ZW=80,ZC=ZX+ZW/2;
+const YB=356,YT=124;
+const STOP={1:462,'-1':558},LANE={1:285,'-1':195};
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;
+(function(){
+  const g=bg.getContext('2d');
+  g.fillStyle='#2c4a38';g.fillRect(0,0,W,H);
+  let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<260;i++){g.fillStyle=r()>.5?'#335542':'#274232';g.fillRect(r()*W,(r()<.5?r()*95:385+r()*75),3,3)}
+  [[80,45],[230,60],[760,50],[900,70],[150,420],[640,425],[840,415]].forEach(([x,y])=>{g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.arc(x+5,y+6,24,0,7);g.fill();g.fillStyle='#1f5a3a';g.beginPath();g.arc(x,y,24,0,7);g.fill();g.fillStyle='#2a7048';g.beginPath();g.arc(x-6,y-6,13,0,7);g.fill()});
+  g.fillStyle='#a39b8d';g.fillRect(0,100,W,50);g.fillRect(0,330,W,50);
+  g.strokeStyle='rgba(0,0,0,.14)';g.lineWidth=1;
+  for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,100);g.lineTo(x,150);g.moveTo(x,330);g.lineTo(x,380);g.stroke()}
+  g.fillStyle='#2a2f36';g.fillRect(0,ROAD_T,W,ROAD_B-ROAD_T);
+  for(let i=0;i<500;i++){g.fillStyle=r()>.5?'#2f353d':'#262b32';g.fillRect(r()*W,ROAD_T+r()*180,2,2)}
+  g.fillStyle='#cfc9bb';g.fillRect(0,ROAD_T-3,W,3);g.fillRect(0,ROAD_B,W,3);
+  g.fillStyle='#e8c24a';
+  for(let x=0;x<W;x+=44){if(x>ZX-14&&x<ZX+ZW+10)continue;g.fillRect(x,238,26,4)}
+  g.fillStyle='#f1f1ea';
+  for(let y=ROAD_T+8;y<ROAD_B-10;y+=20)g.fillRect(ZX,y,ZW,11);
+  g.fillRect(STOP[1]+0,ROAD_T+92,4,88);g.fillRect(STOP[-1]-4,ROAD_T,4,88);
+})();
+
+let cars=[],sp={1:.5,'-1':1.4};
+const CC=['#d9534f','#3b82c4','#e8e8e8','#f0a830','#4fae7b','#7c6bbf','#2b2f36','#c9d3de'];
+const ACC=90,DEC=150,LEN=56;
+let ped={at:'b',phase:'wait',x:538,y:YB,t:0,unsafe:false};
+const lamp={R:1,Y:0,G:0};
+const pending=()=>state==='GP'||state==='YP';
+const crosswalkClear=()=>cars.every(c=>!(c.x+LEN/2>ZX-6&&c.x-LEN/2<ZX+ZW+6));
+// A car still approaching the crossing (hasn't reached the stop line yet, but is close enough to matter).
+const carsApproaching=()=>cars.some(c=>{const front=c.x+c.dir*LEN/2;const d=c.dir===1?(ZX-front):(front-(ZX+ZW));return d>-20&&d<240;});
+// Independent emergency pedestrian-detection: a second, unrelated pedestrian who never presses the button.
+let jay={active:false,at:'b',y:YB,t:0};
+let jayTimer=4+Math.random()*6;
+function spawnJay(){
+  if(jay.active||state==='Emergency')return;
+  jay.active=true;jay.t=0;jay.at=Math.random()<.5?'b':'t';jay.y=jay.at==='b'?YB:YT;
+}
+function updateJay(dt){
+  if(!jay.active)return;
+  const dy=jay.at==='b'?-1:1,tg=jay.at==='b'?YT:YB;
+  jay.y+=dy*70*dt;jay.t+=dt*8;
+  if(state!=='Emergency'&&carsApproaching()){ send('A'); triggerPrevented('EMERGENCY DETECTED — ACCIDENT PREVENTED'); }
+  if(dy*(jay.y-tg)>=0)jay.active=false;
+}
+
+function update(dt){
+  if(running&&state!=='Emergency'){elapsed+=dt*speed();if(elapsed>=DUR[state])send('T')}
+  const L=lightLetter(state),emergency=state==='Emergency',pedOnRoad=ped.y>ROAD_T-6&&ped.y<ROAD_B+6;
+  barrier+=((emergency?1:0)-barrier)*Math.min(1,dt*4);
+  for(const dir of [1,-1]){
+    const lane=cars.filter(c=>c.dir===dir).sort((a,b)=>dir*(b.x-a.x));
+    lane.forEach((c,i)=>{
+      const lead=lane[i-1];
+      const d=dir*(STOP[dir]-(c.x+dir*LEN/2));
+      let stop=false;
+      if(d>-2){
+        if(L==='R'||pedOnRoad||emergency)stop=true;
+        else if(L==='Y'&&c.v*c.v/(2*DEC)<=d-4)stop=true;
+      }
+      let vd=c.max;
+      if(stop)vd=Math.min(vd,Math.sqrt(2*DEC*Math.max(d-3,0)));
+      if(lead){const gap=dir*(lead.x-c.x)-LEN-14;vd=Math.min(vd,Math.sqrt(2*DEC*Math.max(gap,0)))}
+      c.v=c.v<vd?Math.min(vd,c.v+ACC*dt):Math.max(vd,c.v-DEC*dt);
+      c.x+=dir*c.v*dt;
+      c.brake=c.v>vd+2||(c.v<6&&(stop||!!lead));
+    });
+    sp[dir]-=dt;
+    if(sp[dir]<=0){
+      const sx=dir===1?-40:W+40;
+      if(!cars.some(c=>c.dir===dir&&Math.abs(c.x-sx)<LEN+50)){
+        cars.push({dir,x:sx,v:70,max:110+Math.random()*60,col:CC[Math.random()*CC.length|0],brake:false});
+        sp[dir]=1.3+Math.random()*2;
+      }else sp[dir]=.3;
+    }
+  }
+  cars=cars.filter(c=>c.dir===1?c.x<W+80:c.x>-80);
+  updateJay(dt);
+  if(running&&!jay.active&&state!=='Emergency'&&(state==='GI'||state==='YI')){
+    jayTimer-=dt;
+    if(jayTimer<=0){ spawnJay(); jayTimer=7+Math.random()*9; }
+  }
+  if(ped.phase==='wait'&&(state==='RW'||state==='Emergency')&&crosswalkClear()){ped.phase='cross';ped.unsafe=false}
+  else if(ped.phase==='wait'&&pending()){ped.phase='cross';ped.unsafe=true} // impatient — steps out despite the light
+  if(ped.phase==='cross'){
+    if(ped.unsafe&&state!=='Emergency'&&carsApproaching()){ send('A'); triggerPrevented(); }
+    const dy=ped.at==='b'?-1:1,tg=ped.at==='b'?YT:YB;
+    ped.y+=dy*54*dt;ped.t+=dt*7;
+    ped.x+=(ZC-ped.x)*Math.min(1,dt*4);
+    if(dy*(ped.y-tg)>=0){ped.y=tg;ped.at=ped.at==='b'?'t':'b';ped.phase='wait'}
+  }else{
+    ped.x+=((ped.at==='b'?538:482)-ped.x)*Math.min(1,dt*3);
+    ped.t+=dt*1.5;
+  }
+  const tgt={R:L==='R'?1:0,Y:L==='Y'?1:0,G:L==='G'?1:0};
+  for(const k in lamp)lamp[k]+=(tgt[k]-lamp[k])*Math.min(1,dt*9);
+}
+const speed=()=>+$('#spd').value;
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawCar(c){
+  ctx.save();ctx.translate(c.x,LANE[c.dir]);ctx.scale(c.dir,1);
+  ctx.fillStyle='rgba(0,0,0,.3)';rr(-27,-11,56,30,8);ctx.fill();
+  ctx.fillStyle=c.col;rr(-28,-13,56,26,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.18)';rr(-14,-10,24,20,5);ctx.fill();
+  ctx.fillStyle='#18222c';rr(10,-10,10,20,3);ctx.fill();rr(-20,-9,6,18,2);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(-28,-1,56,1.5);
+  ctx.fillStyle='#fff8d0';ctx.fillRect(25,-11,3,6);ctx.fillRect(25,5,3,6);
+  ctx.fillStyle=c.brake?'#ff3030':'#7a1f1f';
+  if(c.brake){ctx.shadowColor='#ff2020';ctx.shadowBlur=10}
+  ctx.fillRect(-28,-11,3,6);ctx.fillRect(-28,5,3,6);
+  ctx.restore();
+}
+function drawPed(){
+  const moving=ped.phase==='cross',dir=ped.at==='b'?-1:1;
+  const sw=moving?Math.sin(ped.t)*4:0;
+  ctx.save();ctx.translate(ped.x,ped.y);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(2,3,10,6,0,0,7);ctx.fill();
+  ctx.fillStyle='#1d3f6e';ctx.fillRect(-4,dir*(-1)+(sw>0?0:0)-2+sw*dir*-1,3,7);ctx.fillRect(1,-2+sw*dir,3,7);
+  ctx.fillStyle='#e0553d';ctx.beginPath();ctx.ellipse(0,0,11,5.5,0,0,7);ctx.fill();
+  ctx.fillStyle='#e0553d';ctx.fillRect(-12,-2+sw*.6,3,8);ctx.fillRect(9,-2-sw*.6,3,8);
+  ctx.fillStyle='#e9bf9a';ctx.beginPath();ctx.arc(0,dir*1,5.5,0,7);ctx.fill();
+  ctx.fillStyle='#3a2a1f';ctx.beginPath();ctx.arc(0,dir*2,5.6,dir>0?Math.PI:0,dir>0?Math.PI*2:Math.PI);ctx.fill();
+  ctx.restore();
+}
+function drawJay(){
+  if(!jay.active)return;
+  const dir=jay.at==='b'?-1:1,sw=Math.sin(jay.t)*4;
+  ctx.save();ctx.translate(ZC,jay.y);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(2,3,10,6,0,0,7);ctx.fill();
+  ctx.fillStyle='#8a4a1f';ctx.fillRect(-4,-2+sw*dir,3,7);ctx.fillRect(1,-2-sw*dir,3,7);
+  ctx.fillStyle='#d99a1c';ctx.beginPath();ctx.ellipse(0,0,11,5.5,0,0,7);ctx.fill();
+  ctx.fillStyle='#d99a1c';ctx.fillRect(-12,-2+sw*.6,3,8);ctx.fillRect(9,-2-sw*.6,3,8);
+  ctx.fillStyle='#e9bf9a';ctx.beginPath();ctx.arc(0,dir*1,5.5,0,7);ctx.fill();
+  ctx.fillStyle='#3a2a1f';ctx.beginPath();ctx.arc(0,dir*2,5.6,dir>0?Math.PI:0,dir>0?Math.PI*2:Math.PI);ctx.fill();
+  ctx.restore();
+}
+function drawLight(x,y){
+  ctx.fillStyle='#4b4f55';ctx.fillRect(x-3,y+30,6,22);
+  ctx.fillStyle='#14181d';rr(x-14,y-34,28,70,7);ctx.fill();
+  ctx.strokeStyle='#3a4048';ctx.lineWidth=1.5;ctx.stroke();
+  [['R',-21],['Y',0],['G',21]].forEach(([k,dy])=>{
+    const b=lamp[k];
+    ctx.shadowBlur=0;ctx.fillStyle='#262b31';ctx.beginPath();ctx.arc(x,y+dy,8.5,0,7);ctx.fill();
+    ctx.globalAlpha=.15+.85*b;ctx.fillStyle=LCOL[k];
+    if(b>.3){ctx.shadowColor=LCOL[k];ctx.shadowBlur=22*b}
+    ctx.beginPath();ctx.arc(x,y+dy,8.5,0,7);ctx.fill();
+    ctx.globalAlpha=1;ctx.shadowBlur=0;
+  });
+}
+function drawPedSig(x,y){
+  const walk=state==='RW'||state==='Emergency';
+  const stop=state==='Emergency';
+  ctx.fillStyle='#4b4f55';ctx.fillRect(x-2,y+16,4,22);
+  ctx.fillStyle='#14181d';rr(x-17,y-18,34,36,6);ctx.fill();
+  ctx.strokeStyle='#3a4048';ctx.lineWidth=1.5;ctx.stroke();
+  const label = stop? "STOP" : (walk?'WALK':'STOP');
+  const col = walk&&!stop ? '#2fc16c' : '#ef4b4b';
+  ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=14;
+  ctx.font='bold 11px "Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(label,x,y+9);
+  if(walk&&!stop){ctx.beginPath();ctx.arc(x,y-11,2.6,0,7);ctx.fill();ctx.fillRect(x-1.5,y-8,3,8)}
+  else{ctx.fillRect(x-6,y-12,12,8)}
+  ctx.shadowBlur=0;
+}
+function drawButton(x,y){
+  ctx.fillStyle='#4b4f55';ctx.fillRect(x-2,y,4,26);
+  ctx.fillStyle='#d6a21c';rr(x-9,y-18,18,24,4);ctx.fill();
+  ctx.fillStyle='#6b5413';
+  ctx.beginPath();ctx.arc(x,y-6,5,0,7);ctx.fill();
+}
+function drawBarrier(x,y0,y1){
+  if(barrier<=0.01)return;
+  const h=(y1-y0)*barrier;
+  ctx.save();ctx.globalAlpha=Math.min(1,barrier*1.4);
+  ctx.fillStyle='repeating-linear-gradient'; // not used directly
+  for(let yy=y1-h, i=0; yy<y1; yy+=12, i++){
+    ctx.fillStyle = i%2? '#ef4b4b':'#f1f1ea';
+    ctx.fillRect(x-4, Math.max(yy,y0), 8, Math.min(12, y1-Math.max(yy,y0)));
+  }
+  ctx.shadowColor='#ef4b4b';ctx.shadowBlur=14*barrier;
+  ctx.fillStyle='rgba(239,75,75,'+(.15*barrier)+')';ctx.fillRect(x-4,y1-h,8,h);ctx.shadowBlur=0;
+  ctx.restore();
+}
+function frame(){
+  ctx.clearRect(0,0,W,H);ctx.drawImage(bg,0,0);
+  cars.forEach(drawCar);
+  drawPed();
+  drawJay();
+  drawBarrier(STOP[1]+4, ROAD_T+96, ROAD_B-4);   // obstacle for the lane approaching from the left
+  drawBarrier(STOP[-1]-4, ROAD_T+4, ROAD_B-96);  // obstacle for the lane approaching from the right
+  drawLight(405,352);drawLight(620,128);
+  drawPedSig(455,358);drawPedSig(565,122);
+  drawButton(565,372);drawButton(455,138);
+  ctx.font='600 13px "Segoe UI",sans-serif';ctx.fillStyle='rgba(255,255,255,.65)';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.fillText('State '+state+' · '+NAMES[state],14,24);
+  ctx.fillText(state==='Emergency'?(safetyConfirmed?'Safety confirmed — recovery authorized':'Obstacles deployed · awaiting safety confirmation'):'',14,44);
+}
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  update(dt);frame();
+  const full=DUR[state];
+  $('#bar').style.width=(running&&state!=='Emergency')?Math.min(100,elapsed/full*100)+'%':'0%';
+  if(running&&state!=='Emergency')$('#autoTxt').textContent='Auto timer running · next T in '+Math.max(0,(full-elapsed)/speed()).toFixed(1)+'s';
+  else if(state==='Emergency')$('#autoTxt').textContent='Emergency active — timer suspended until authorized recovery.';
+  requestAnimationFrame(loop);
+}
+
+let rtoken=0;
+const cancelReplay=()=>{rtoken++};
+function setAuto(on){
+  running=on;
+  if(!on){$('#autoTxt').textContent='Manual mode. FSM changes only on B, T, A, R or Step.';$('#bar').style.width='0'}
+}
+function resetSim(){
+  state='RI';elapsed=0;log=[];cars=[];sp={1:.5,'-1':1.4};safetyConfirmed=false;clearTimeout(safetyTimer);barrier=0;
+  $('#prevented').classList.remove('show');
+  ped={at:'b',phase:'wait',x:538,y:YB,t:0,unsafe:false};
+  jay={active:false,at:'b',y:YB,t:0};jayTimer=4+Math.random()*6;
+  render();
+}
+$('#bStart').onclick=()=>{cancelReplay();setAuto(true)};
+$('#bPause').onclick=()=>{cancelReplay();setAuto(false)};
+$('#bReset').onclick=()=>{cancelReplay();setAuto(false);resetSim();$('#autoTxt').textContent='Reset to RI. Manual mode.'};
+$('#bStep').onclick=()=>{cancelReplay();send('T')};
+$('#bT').onclick=()=>{cancelReplay();send('T')};
+$('#bB').onclick=()=>{cancelReplay();send('B')};
+$('#bA').onclick=()=>{cancelReplay();send('A')};
+$('#bR').onclick=()=>{cancelReplay();send('R')};
+$('#bJ').onclick=()=>{cancelReplay();spawnJay()};
+
+/* ---------- tests ---------- */
+const SC=[
+ {n:'Pedestrian request during RED',seq:['B','T','T'],exp:'GI'},
+ {n:'Pedestrian request during GREEN',seq:['T','B'],exp:'GP'},
+ {n:'Pedestrian request during YELLOW',seq:['T','T','B'],exp:'YP'},
+ {n:'Normal traffic cycle',seq:['T','T','T'],exp:'RI'},
+ {n:'Pedestrian crossing during GREEN',seq:['T','B','A'],exp:'Emergency'},
+ {n:'Pedestrian crossing during YELLOW',seq:['T','T','B','A'],exp:'Emergency'},
+ {n:'Unexpected pedestrian during GREEN',seq:['T','A'],exp:'Emergency'},
+ {n:'Unexpected pedestrian during YELLOW',seq:['T','T','A'],exp:'Emergency'},
+ {n:'Emergency obstacle deployment',seq:['T','B','A'],exp:'Emergency'},
+ {n:'Emergency stop maintenance',seq:['T','B','A','R'],exp:'Emergency'},
+ {n:'Emergency recovery',seq:['T','B','A','T','R'],exp:'RI'},
+ {n:'Repeated accident detection',seq:['T','B','A','T','R','T','B','A'],exp:'Emergency'}
+];
+const results={};let sel=-1;
+// Static replay: a 'T' sent while in Emergency simulates elapsed time confirming safety (pedestrian clear, car stopped).
+function run(seq){
+  let s='RI',confirmed=false;
+  const steps=seq.map((i,k)=>{
+    const from=s;let to;
+    if(from==='Emergency'){
+      if(i==='T'){to='Emergency';confirmed=true;}
+      else if(i==='R'){to=confirmed?'RI':'Emergency';if(to==='RI')confirmed=false;}
+      else{to='Emergency';}
+    }else if(i==='A'){to='Emergency';confirmed=false;}
+    else{to=TR[s][i];if(to==='Emergency')confirmed=false;}
+    s=to;return{k:k+1,from,i,to};
+  });
+  return{steps,final:s};
+}
+function drawList(){
+  $('#list').innerHTML=SC.map((s,i)=>{
+    const r=results[i];
+    const tag=r?`<span class="tag ${r==='PASS'?'t-pass':'t-uns'}">${r}</span>`:'';
+    return `<button class="sc ${i===sel?'sel':''}" data-i="${i}"><span>${i+1}. ${s.n}${tag}</span><small>Inputs: ${s.seq.join(', ')}</small></button>`;
+  }).join('');
+  document.querySelectorAll('.sc').forEach(b=>b.onclick=()=>select(+b.dataset.i));
+  const vals=Object.values(results);
+  $('#sPass').textContent=vals.filter(v=>v==='PASS').length;
+  $('#sFail').textContent=vals.filter(v=>v==='FAIL').length;
+}
+function select(i){
+  sel=i;const s=SC[i];
+  const r=run(s.seq);results[i]=r.final===s.exp?'PASS':'FAIL';
+  drawList();
+  const ok=results[i]==='PASS';
+  let h=`<h3>Scenario ${i+1}: ${s.n}</h3>
+  <div class="mu">Start state: RI · Red, Idle</div><div class="seq">${s.seq.map(x=>`<span>${x}</span>`).join('')}</div>
+  <table><tr><th>#</th><th>From</th><th>Input</th><th>To</th></tr>${r.steps.map(t=>`<tr><td>${t.k}</td><td>${t.from}</td><td>${t.i}</td><td>${t.to} <span class="mu">${NAMES[t.to]}</span></td></tr>`).join('')}</table>
+  <div>Final state: <b>${r.final}</b> · ${NAMES[r.final]} <span class="mu">(expected ${s.exp})</span></div>
+  <div class="res" style="color:${ok?'var(--grn)':'var(--red)'};margin:6px 0 10px">Result: ${ok?'PASS':'FAIL'}</div>
+  <button id="bReplay">Replay on the road</button>`;
+  $('#report').innerHTML=h;
+  $('#bReplay').onclick=()=>replay(s);
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function replay(s){
+  const t=++rtoken;setAuto(false);resetSim();
+  $('#autoTxt').textContent='Replaying: '+s.seq.join(' → ');
+  await sleep(1000);
+  for(const inp of s.seq){
+    if(t!==rtoken)return;
+    send(inp);
+    if(inp==='T'&&state==='Emergency')safetyConfirmed=true; // mirror the static test's elapsed-time assumption
+    await sleep(state==='RW'?5600:state==='Emergency'?3400:2800);
+  }
+  if(t===rtoken)$('#autoTxt').textContent='Replay finished in state '+state+'. Manual mode.';
+}
+$('#bAll').onclick=()=>{SC.forEach((s,i)=>{const r=run(s.seq);results[i]=r.final===s.exp?'PASS':'FAIL'});drawList();if(sel<0)select(0)};
+
+drawList();render();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
